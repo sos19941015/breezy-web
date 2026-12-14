@@ -1,11 +1,10 @@
-import React from 'react';
-import * as Icons from 'lucide-react';
+import { Info, Database, Code, Github, ExternalLink, Star, Heart } from 'lucide-react';
 
 export default function About({ t }) {
     return (
         <section className="card" style={{ padding: 'var(--spacing-lg)', marginTop: 'var(--spacing-md)', gap: 'var(--spacing-md)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-sm)' }}>
-                <Icons.Info size={24} color="var(--md-sys-color-primary)" />
+                <Info size={24} color="var(--md-sys-color-primary)" />
                 <h2 className="text-title">{t.about}</h2>
             </div>
 
@@ -16,7 +15,7 @@ export default function About({ t }) {
             <div style={{ display: 'grid', gap: 'var(--spacing-sm)', marginTop: 'var(--spacing-sm)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-md)' }}>
                     <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'rgba(168, 199, 250, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icons.Database size={20} color="var(--md-sys-color-primary)" />
+                        <Database size={20} color="var(--md-sys-color-primary)" />
                     </div>
                     <div>
                         <p className="text-label" style={{ fontSize: '0.75rem', marginBottom: '2px' }}>{t.dataSource}</p>
@@ -26,7 +25,7 @@ export default function About({ t }) {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-md)' }}>
                     <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'rgba(168, 199, 250, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icons.Code size={20} color="var(--md-sys-color-primary)" />
+                        <Code size={20} color="var(--md-sys-color-primary)" />
                     </div>
                     <div>
                         <p className="text-label" style={{ fontSize: '0.75rem', marginBottom: '2px' }}>{t.developer}</p>
@@ -47,18 +46,16 @@ export default function About({ t }) {
                         padding: '8px',
                         marginLeft: '-8px',
                         borderRadius: 'var(--md-sys-shape-corner-medium)',
-                        transition: 'background-color 0.2s'
+                        transition: 'background-color 0.2s',
                     }}
-                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'}
-                    onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                 >
                     <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'rgba(168, 199, 250, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icons.Github size={20} color="var(--md-sys-color-primary)" />
+                        <Github size={20} color="var(--md-sys-color-primary)" />
                     </div>
                     <div>
-                        <p className="text-label" style={{ fontSize: '0.75rem', marginBottom: '2px' }}>Source Code</p>
+                        <p className="text-label" style={{ fontSize: '0.75rem', marginBottom: '2px' }}>{t.sourceCode}</p>
                         <p className="text-body" style={{ fontWeight: '500', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            GitHub Repository <Icons.ExternalLink size={14} />
+                            {t.githubRepo} <ExternalLink size={14} />
                         </p>
                     </div>
                 </a>
@@ -80,26 +77,18 @@ export default function About({ t }) {
                         textDecoration: 'none',
                         fontWeight: '600',
                         fontSize: '0.9rem',
-                        transition: 'transform 0.2s, box-shadow 0.2s'
-                    }}
-                    onMouseEnter={e => {
-                        e.currentTarget.style.transform = 'scale(1.05)';
-                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
-                    }}
-                    onMouseLeave={e => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.boxShadow = 'none';
+                        transition: 'transform 0.2s, box-shadow 0.2s',
                     }}
                 >
-                    <Icons.Star size={18} fill="currentColor" />
-                    Give a Star
+                    <Star size={18} fill="currentColor" />
+                    {t.giveAStar}
                 </a>
             </div>
 
             <div style={{ borderTop: '1px solid var(--md-sys-color-outline-variant)', paddingTop: 'var(--spacing-md)', marginTop: 'var(--spacing-sm)', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', color: 'var(--md-sys-color-on-surface-variant)', fontSize: '0.85rem' }}>
-                <span>Made with</span>
-                <Icons.Heart size={16} fill="#ff4d4d" color="#ff4d4d" />
-                <span>by Rex</span>
+                <span>{t.madeWith}</span>
+                <Heart size={16} fill="#ff4d4d" color="#ff4d4d" />
+                <span>{t.by} {t.developerName}</span>
             </div>
         </section>
     );

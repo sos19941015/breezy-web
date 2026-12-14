@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Search, MapPin, RefreshCw, AlertCircle, Globe, Navigation, Star, Map, ExternalLink } from 'lucide-react';
-import { fetchWeather, fetchCityByIP, geocodeCity, reverseGeocode } from './api/weather';
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { Search, MapPin, RefreshCw, AlertCircle, Navigation, Star, Map, ExternalLink, SlidersHorizontal, Download } from 'lucide-react';
+import { geocodeCity } from './api/weather';
 import { translations } from './i18n';
+import { usePreferences } from './hooks/usePreferences';
+import { useWeather } from './hooks/useWeather';
+import { usePWAInstall } from './hooks/usePWAInstall';
 
 import CurrentWeather from './components/CurrentWeather';
 import HourlyForecast from './components/HourlyForecast';
@@ -9,115 +12,122 @@ import DailyForecast from './components/DailyForecast';
 import WeatherDetails from './components/WeatherDetails';
 import About from './components/About';
 import Favorites from './components/Favorites';
-import MapPicker from './components/MapPicker';
-import 'leaflet/dist/leaflet.css';
+
+const MapPicker = lazy(() => import('./components/MapPicker'));
+
+const LANGUAGES = [
+    { code: 'zh', name: '繁體中文', flag: 'https://flagcdn.com/w40/tw.png', alt: 'Taiwan' },
+    { code: 'en', name: 'English', flag: 'https://flagcdn.com/w40/us.png', alt: 'United States' },
+    { code: 'ja', name: '日本語', flag: 'https://flagcdn.com/w40/jp.png', alt: 'Japan' },
+    { code: 'zh-CN', name: '简体中文', flag: 'https://flagcdn.com/w40/cn.png', alt: 'China' },
+];
+
+const FALLBACK_COORDS = { lat: 25.0330, lon: 121.5654 };
 
 function App() {
-    const [lang, setLang] = useState(() => {
-        try {
-            const saved = localStorage.getItem('breezy-lang');
-            return saved && ['zh', 'en', 'ja', 'zh-CN'].includes(saved) ? saved : 'zh';
-        } catch { return 'zh'; }
-    });
-    const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+    const { lang, setLang, theme, setTheme, tempUnit, setTempUnit, windUnit, setWindUnit } = usePreferences();
+    const { canInstall, promptInstall } = usePWAInstall();
     const t = translations[lang];
 
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [locationName, setLocationName] = useState(t.locating);
-    const [searchQuery, setSearchQuery] = useState('');
+    const {
+        data,
+        loading,
+        error,
+        setError,
+        locationName,
+        currentCoords,
+        lastUpdated,
+        favorites,
+        isFavorite,
+        loadWeatherForCoords,
+        locateUser,
+        refresh,
+        translateCurrentLocation,
+        toggleFavorite,
+        removeFavorite,
+    } = useWeather(lang, t);
+
+    const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+    const [isSourceMenuOpen, setIsSourceMenuOpen] = useState(false);
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [isMapOpen, setIsMapOpen] = useState(false);
+
     const [isSearching, setIsSearching] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searchLoading, setSearchLoading] = useState(false);
-    const [error, setError] = useState(null);
-    const [isMapOpen, setIsMapOpen] = useState(false);
-    const [isSourceMenuOpen, setIsSourceMenuOpen] = useState(false);
 
-    // Favorites from localStorage
-    const [favorites, setFavorites] = useState(() => {
-        try {
-            const saved = localStorage.getItem('breezy-favorites');
-            return saved ? JSON.parse(saved) : [];
-        } catch { return []; }
-    });
-    const [currentCoords, setCurrentCoords] = useState(null);
+    const currentLangObj = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
 
-    const languages = [
-        { code: 'zh', name: '繁體中文', flag: 'https://flagcdn.com/w40/tw.png', alt: 'Taiwan' },
-        { code: 'en', name: 'English', flag: 'https://flagcdn.com/w40/us.png', alt: 'United States' },
-        { code: 'ja', name: '日本語', flag: 'https://flagcdn.com/w40/jp.png', alt: 'Japan' },
-        { code: 'zh-CN', name: '简体中文', flag: 'https://flagcdn.com/w40/cn.png', alt: 'China' },
-    ];
-
-    const currentLangObj = languages.find(l => l.code === lang) || languages[0];
-
-    // Default coordinate for Taipei City fallback
-    const fallbackCoords = { lat: 25.0330, lon: 121.5654, name: lang === 'zh' ? '台北市' : 'Taipei City' };
-
-    const loadWeatherForCoords = async (lat, lon, name, cityName) => {
-        setLoading(true);
-        setError(null);
-        const weatherData = await fetchWeather(lat, lon);
-        if (weatherData) {
-            setData(weatherData);
-            setLocationName(name);
-            setCurrentCoords({ lat, lon, name, cityName: cityName || name });
-            localStorage.setItem('breezy-last-coords', JSON.stringify({ lat, lon, name, cityName: cityName || name }));
-        } else {
-            setError(t.failedFetch);
+    // Debounced search suggestions
+    useEffect(() => {
+        if (!isSearching) return;
+        const trimmed = searchQuery.trim();
+        if (trimmed.length < 2) {
+            setSearchResults([]);
+            return;
         }
-        setLoading(false);
-    };
 
-    const fallbackToIP = async () => {
-        let ipCity = await fetchCityByIP();
-        if (ipCity) {
-            const results = await geocodeCity(ipCity, lang);
-            if (results && results.length > 0) {
-                await loadWeatherForCoords(results[0].lat, results[0].lon, results[0].name || ipCity);
-                return;
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            setSearchLoading(true);
+            const results = await geocodeCity(trimmed, lang, controller.signal);
+            if (!controller.signal.aborted) {
+                setSearchResults(results || []);
+                setSearchLoading(false);
             }
-        }
-        // Fallback if IP fails
-        await loadWeatherForCoords(fallbackCoords.lat, fallbackCoords.lon, fallbackCoords.name);
-    };
+        }, 350);
 
-    const initApp = async () => {
-        setLoading(true);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [searchQuery, isSearching, lang]);
 
-        // Always try to locate the user (GPS or IP) as default
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                async (position) => {
-                    const { latitude, longitude } = position.coords;
-                    const geoResult = await reverseGeocode(latitude, longitude, lang);
-                    const displayName = geoResult?.name || t.currentLocation;
-                    const searchName = geoResult?.cityName || displayName;
-                    await loadWeatherForCoords(latitude, longitude, displayName, searchName);
-                },
-                async (err) => {
-                    console.warn("Geolocation fetch error:", err);
-                    await fallbackToIP();
-                },
-                { timeout: 15000, enableHighAccuracy: true, maximumAge: 300000 }
-            );
-        } else {
-            await fallbackToIP();
-        }
-    };
+    // Close popovers when clicking outside or pressing Escape
+    useEffect(() => {
+        if (!isLangMenuOpen && !isSourceMenuOpen && !isSettingsOpen) return;
+
+        const handleClickOutside = (e) => {
+            if (
+                !e.target.closest('.lang-menu-container') &&
+                !e.target.closest('.source-menu-container') &&
+                !e.target.closest('.settings-menu-container')
+            ) {
+                setIsLangMenuOpen(false);
+                setIsSourceMenuOpen(false);
+                setIsSettingsOpen(false);
+            }
+        };
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') {
+                setIsLangMenuOpen(false);
+                setIsSourceMenuOpen(false);
+                setIsSettingsOpen(false);
+            }
+        };
+
+        document.addEventListener('click', handleClickOutside);
+        document.addEventListener('keydown', handleEsc);
+        return () => {
+            document.removeEventListener('click', handleClickOutside);
+            document.removeEventListener('keydown', handleEsc);
+        };
+    }, [isLangMenuOpen, isSourceMenuOpen, isSettingsOpen]);
 
     const handleSearchSubmit = async (e) => {
         e.preventDefault();
-        if (!searchQuery.trim()) return;
+        const trimmed = searchQuery.trim();
+        if (!trimmed) return;
 
         setSearchLoading(true);
         setError(null);
-        const results = await geocodeCity(searchQuery, lang);
+        const results = await geocodeCity(trimmed, lang);
 
         if (results && results.length > 0) {
             setSearchResults(results);
         } else {
-            setError(`${t.cannotFind} ${searchQuery}`);
+            setError(`${t.cannotFind} ${trimmed}`);
             setSearchResults([]);
         }
         setSearchLoading(false);
@@ -127,125 +137,34 @@ function App() {
         setSearchResults([]);
         setIsSearching(false);
         setSearchQuery('');
-        await loadWeatherForCoords(city.lat, city.lon, city.name);
+        await loadWeatherForCoords(city.lat, city.lon, city.name, {
+            cityName: city.name,
+            admin1: city.admin1 || '',
+            country: city.country || '',
+        });
     };
 
-    const handleLocateUser = () => {
-        if (!navigator.geolocation) {
-            fallbackToIP();
-            return;
-        }
-
-        setLoading(true);
-        setLocationName(t.locatingGPS || t.locating);
-        setError(null);
-
-        navigator.geolocation.getCurrentPosition(
-            async (position) => {
-                const { latitude, longitude } = position.coords;
-                const geoResult = await reverseGeocode(latitude, longitude, lang);
-                const displayName = geoResult?.name || t.currentLocation;
-                const searchName = geoResult?.cityName || displayName;
-                await loadWeatherForCoords(latitude, longitude, displayName, searchName);
-            },
-            async (err) => {
-                console.warn(err);
-                await fallbackToIP();
-            },
-            { timeout: 15000, enableHighAccuracy: true, maximumAge: 300000 }
-        );
-    };
-
-
-    useEffect(() => {
-        initApp();
-    }, []);
-
-    // Auto-refresh weather data every 15 minutes (silently, no loading spinner)
-    useEffect(() => {
-        const interval = setInterval(() => {
-            if (currentCoords && !loading) {
-                fetchWeather(currentCoords.lat, currentCoords.lon).then(weatherData => {
-                    if (weatherData) setData(weatherData);
-                });
-            }
-        }, 15 * 60 * 1000);
-        return () => clearInterval(interval);
-    }, [currentCoords, loading]);
-
-    // Close menu when clicking outside
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (!e.target.closest('.lang-menu-container') && !e.target.closest('.source-menu-container')) {
-                setIsLangMenuOpen(false);
-                setIsSourceMenuOpen(false);
-            }
-        };
-        if (isLangMenuOpen || isSourceMenuOpen) {
-            document.addEventListener('click', handleClickOutside);
-        }
-        return () => document.removeEventListener('click', handleClickOutside);
-    }, [isLangMenuOpen, isSourceMenuOpen]);
-
-    const selectLanguage = async (code) => {
+    const handleSelectLanguage = async (code) => {
         setLang(code);
         setIsLangMenuOpen(false);
-        try { localStorage.setItem('breezy-lang', code); } catch {}
-
-        // Translate the current city name if we have data
-        if (locationName && locationName !== translations[lang].locating && data) {
-            const results = await geocodeCity(locationName, code);
-            if (results && results.length > 0) {
-                // Find nearest match just in case
-                let bestMatch = results[0];
-                let minDiff = Infinity;
-                for (const res of results) {
-                    const diff = Math.abs(res.lat - data.latitude) + Math.abs(res.lon - data.longitude);
-                    if (diff < minDiff) {
-                        minDiff = diff;
-                        bestMatch = res;
-                    }
-                }
-                setLocationName(bestMatch.name);
-            }
-        }
-    };
-
-    // Favorites functions
-    const saveFavorites = (newFavs) => {
-        setFavorites(newFavs);
-        localStorage.setItem('breezy-favorites', JSON.stringify(newFavs));
-    };
-
-    const isFavorite = () => {
-        if (!currentCoords) return false;
-        return favorites.some(f => Math.abs(f.lat - currentCoords.lat) < 0.01 && Math.abs(f.lon - currentCoords.lon) < 0.01);
-    };
-
-    const toggleFavorite = () => {
-        if (!currentCoords || !locationName) return;
-        if (isFavorite()) {
-            const newFavs = favorites.filter(f => !(Math.abs(f.lat - currentCoords.lat) < 0.01 && Math.abs(f.lon - currentCoords.lon) < 0.01));
-            saveFavorites(newFavs);
-        } else {
-            const newFav = { lat: currentCoords.lat, lon: currentCoords.lon, name: locationName, admin1: data?.admin1 || '', country: data?.country || '' };
-            saveFavorites([...favorites, newFav]);
-        }
+        await translateCurrentLocation(code);
     };
 
     const handleSelectFavorite = async (fav) => {
-        await loadWeatherForCoords(fav.lat, fav.lon, fav.name);
+        await loadWeatherForCoords(fav.lat, fav.lon, fav.name, {
+            cityName: fav.cityName || fav.name,
+            admin1: fav.admin1 || '',
+            country: fav.country || '',
+        });
     };
 
-    const handleRemoveFavorite = (idx) => {
-        const newFavs = [...favorites];
-        newFavs.splice(idx, 1);
-        saveFavorites(newFavs);
-    };
+    const activeLat = Number(currentCoords?.lat || data?.latitude || FALLBACK_COORDS.lat).toFixed(5);
+    const activeLon = Number(currentCoords?.lon || data?.longitude || FALLBACK_COORDS.lon).toFixed(5);
+    const weatherLocale = lang === 'zh' ? 'zh-TW' : lang === 'zh-CN' ? 'zh-CN' : lang === 'ja' ? 'ja-JP' : 'en-US';
+    const googleLang = lang === 'zh' ? 'zh-TW' : lang === 'zh-CN' ? 'zh-CN' : lang === 'ja' ? 'ja' : 'en';
 
     return (
         <div className="app-container">
-            {/* Header */}
             <header className="app-header">
                 {isSearching ? (
                     <div className="search-container">
@@ -255,19 +174,37 @@ function App() {
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        setIsSearching(false);
+                                        setSearchResults([]);
+                                    }
+                                }}
                                 placeholder={t.searchPlaceholder}
                                 className="search-input"
+                                aria-label={t.searchPlaceholder}
                             />
                             {searchLoading && <RefreshCw size={18} className="spin" style={{ color: 'var(--md-sys-color-primary)', flexShrink: 0 }} />}
-                            <button type="button" onClick={() => { setIsSearching(false); setSearchResults([]); }} className="cancel-btn">{t.cancel}</button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsSearching(false);
+                                    setSearchResults([]);
+                                }}
+                                className="cancel-btn"
+                            >
+                                {t.cancel}
+                            </button>
                         </form>
                         {searchResults.length > 0 && (
-                            <div className="search-dropdown">
+                            <div className="search-dropdown" role="listbox">
                                 {searchResults.map((city, idx) => (
-                                    <button key={idx} className="search-result-item" onClick={() => handleSelectCity(city)}>
-                                        <span className="city-name" style={{ fontSize: '1rem', fontWeight: '500', color: 'var(--md-sys-color-on-surface)' }}>{city.name}</span>
-                                        <span className="city-admin" style={{ fontSize: '0.85rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                                            {city.admin1 ? `${city.admin1}, ` : ''}{city.country}
+                                    <button key={idx} type="button" className="search-result-item" onClick={() => handleSelectCity(city)}>
+                                        <span style={{ fontSize: '1rem', fontWeight: '500', color: 'var(--md-sys-color-on-surface)' }}>
+                                            {city.name}
+                                        </span>
+                                        <span style={{ fontSize: '0.85rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                            {[city.admin1, city.country].filter(Boolean).join(', ')}
                                         </span>
                                     </button>
                                 ))}
@@ -277,30 +214,39 @@ function App() {
                 ) : (
                     <>
                         <div className="header-left">
-                            <div
+                            <button
+                                type="button"
                                 onClick={() => setIsMapOpen(true)}
                                 className="location-trigger"
                                 title={t.selectLocation}
                             >
-                                <MapPin size={28} color="var(--md-sys-color-primary)" />
+                                <MapPin size={26} color="var(--md-sys-color-primary)" style={{ flexShrink: 0 }} />
                                 <h1 className="location-name">{locationName}</h1>
-                            </div>
+                            </button>
                             <div className="action-icons">
                                 <button
+                                    type="button"
                                     onClick={toggleFavorite}
-                                    title={isFavorite() ? t.removeFromFavorites : t.addToFavorites}
+                                    title={isFavorite ? t.removeFromFavorites : t.addToFavorites}
+                                    aria-label={isFavorite ? t.removeFromFavorites : t.addToFavorites}
                                     className="icon-btn-small"
                                 >
                                     <Star
                                         size={22}
-                                        color={isFavorite() ? '#f59e0b' : 'var(--md-sys-color-on-surface-variant)'}
-                                        fill={isFavorite() ? '#f59e0b' : 'none'}
+                                        color={isFavorite ? '#f59e0b' : 'var(--md-sys-color-on-surface-variant)'}
+                                        fill={isFavorite ? '#f59e0b' : 'none'}
                                     />
                                 </button>
                                 <div className="source-menu-container" style={{ position: 'relative' }}>
                                     <button
-                                        onClick={() => setIsSourceMenuOpen(!isSourceMenuOpen)}
+                                        type="button"
+                                        onClick={() => {
+                                            setIsSourceMenuOpen((v) => !v);
+                                            setIsLangMenuOpen(false);
+                                            setIsSettingsOpen(false);
+                                        }}
                                         title={t.weatherSources}
+                                        aria-label={t.weatherSources}
                                         className="icon-btn-small"
                                     >
                                         <ExternalLink size={20} />
@@ -308,7 +254,7 @@ function App() {
                                     {isSourceMenuOpen && (
                                         <div className="dropdown-menu source-menu">
                                             <a
-                                                href={`https://www.accuweather.com/en/search-locations?query=${Number(currentCoords?.lat || data?.latitude || fallbackCoords.lat).toFixed(5)},${Number(currentCoords?.lon || data?.longitude || fallbackCoords.lon).toFixed(5)}`}
+                                                href={`https://www.accuweather.com/en/search-locations?query=${activeLat},${activeLon}`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="menu-item"
@@ -316,7 +262,7 @@ function App() {
                                                 {t.accuWeather}
                                             </a>
                                             <a
-                                                href={`https://weather.com/${lang === 'zh' ? 'zh-TW' : lang === 'zh-CN' ? 'zh-CN' : lang === 'ja' ? 'ja-JP' : 'en-US'}/weather/today/l/${Number(currentCoords?.lat || data?.latitude || fallbackCoords.lat).toFixed(5)},${Number(currentCoords?.lon || data?.longitude || fallbackCoords.lon).toFixed(5)}`}
+                                                href={`https://weather.com/${weatherLocale}/weather/today/l/${activeLat},${activeLon}`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="menu-item border-top"
@@ -324,7 +270,7 @@ function App() {
                                                 {t.weatherChannel}
                                             </a>
                                             <a
-                                                href={`https://www.msn.com/${lang === 'zh' ? 'zh-tw' : lang === 'zh-CN' ? 'zh-cn' : lang === 'ja' ? 'ja-jp' : 'en-us'}/weather?lat=${Number(currentCoords?.lat || data?.latitude || fallbackCoords.lat).toFixed(5)}&lon=${Number(currentCoords?.lon || data?.longitude || fallbackCoords.lon).toFixed(5)}`}
+                                                href={`https://www.msn.com/${weatherLocale.toLowerCase()}/weather?lat=${activeLat}&lon=${activeLon}`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="menu-item border-top"
@@ -332,7 +278,7 @@ function App() {
                                                 {t.msnWeather}
                                             </a>
                                             <a
-                                                href={`https://www.google.com/search?q=weather+${encodeURIComponent(currentCoords?.cityName || locationName || '')}&hl=${lang === 'zh' ? 'zh-TW' : lang === 'zh-CN' ? 'zh-CN' : lang === 'ja' ? 'ja' : 'en'}`}
+                                                href={`https://www.google.com/search?q=weather+${encodeURIComponent(currentCoords?.cityName || locationName || '')}&hl=${googleLang}`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="menu-item border-top"
@@ -340,7 +286,7 @@ function App() {
                                                 {t.googleWeather}
                                             </a>
                                             <a
-                                                href={`https://www.windy.com/${Number(currentCoords?.lat || data?.latitude || fallbackCoords.lat).toFixed(5)}/${Number(currentCoords?.lon || data?.longitude || fallbackCoords.lon).toFixed(5)}?${Number(currentCoords?.lat || data?.latitude || fallbackCoords.lat).toFixed(5)},${Number(currentCoords?.lon || data?.longitude || fallbackCoords.lon).toFixed(5)},11`}
+                                                href={`https://www.windy.com/${activeLat}/${activeLon}?${activeLat},${activeLon},11`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="menu-item border-top"
@@ -352,27 +298,42 @@ function App() {
                                 </div>
                             </div>
                         </div>
+
                         <div className="header-right">
+                            {canInstall && (
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    aria-label={t.installApp}
+                                    title={t.installApp}
+                                    onClick={promptInstall}
+                                    style={{ color: 'var(--md-sys-color-primary)' }}
+                                >
+                                    <Download size={22} />
+                                </button>
+                            )}
                             <div className="lang-menu-container" style={{ position: 'relative', display: 'flex' }}>
                                 <button
+                                    type="button"
                                     className="lang-toggle-btn"
                                     aria-label="Toggle Language Menu"
-                                    onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
+                                    onClick={() => {
+                                        setIsLangMenuOpen((v) => !v);
+                                        setIsSourceMenuOpen(false);
+                                        setIsSettingsOpen(false);
+                                    }}
                                     title="Change Language"
                                 >
-                                    <img
-                                        src={currentLangObj.flag}
-                                        alt={currentLangObj.alt}
-                                        className="lang-flag"
-                                    />
+                                    <img src={currentLangObj.flag} alt={currentLangObj.alt} className="lang-flag" />
                                 </button>
 
                                 {isLangMenuOpen && (
                                     <div className="dropdown-menu lang-menu">
-                                        {languages.map((l) => (
+                                        {LANGUAGES.map((l) => (
                                             <button
                                                 key={l.code}
-                                                onClick={() => selectLanguage(l.code)}
+                                                type="button"
+                                                onClick={() => handleSelectLanguage(l.code)}
                                                 className={`menu-item ${lang === l.code ? 'active' : ''}`}
                                             >
                                                 <img src={l.flag} alt={l.alt} className="lang-flag-small" />
@@ -383,66 +344,166 @@ function App() {
                                 )}
                             </div>
 
-                            <button className="icon-btn" aria-label="Locate Me" onClick={handleLocateUser} title="Locate Me">
-                                <Navigation size={24} />
+                            <div className="settings-menu-container" style={{ position: 'relative', display: 'flex' }}>
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    aria-label={t.settings}
+                                    title={t.settings}
+                                    onClick={() => {
+                                        setIsSettingsOpen((v) => !v);
+                                        setIsLangMenuOpen(false);
+                                        setIsSourceMenuOpen(false);
+                                    }}
+                                >
+                                    <SlidersHorizontal size={22} />
+                                </button>
+
+                                {isSettingsOpen && (
+                                    <div className="dropdown-menu settings-menu">
+                                        <div className="settings-group">
+                                            <span className="settings-group-label">{t.theme}</span>
+                                            <div className="segmented-control">
+                                                {[
+                                                    { id: 'auto', label: t.themeAuto },
+                                                    { id: 'light', label: t.themeLight },
+                                                    { id: 'dark', label: t.themeDark },
+                                                ].map((opt) => (
+                                                    <button
+                                                        key={opt.id}
+                                                        type="button"
+                                                        className={`segmented-btn ${theme === opt.id ? 'active' : ''}`}
+                                                        onClick={() => setTheme(opt.id)}
+                                                    >
+                                                        {opt.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="settings-group">
+                                            <span className="settings-group-label">{t.tempUnit}</span>
+                                            <div className="segmented-control">
+                                                {['C', 'F'].map((u) => (
+                                                    <button
+                                                        key={u}
+                                                        type="button"
+                                                        className={`segmented-btn ${tempUnit === u ? 'active' : ''}`}
+                                                        onClick={() => setTempUnit(u)}
+                                                    >
+                                                        °{u}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="settings-group">
+                                            <span className="settings-group-label">{t.windUnit}</span>
+                                            <div className="segmented-control">
+                                                {['km/h', 'm/s', 'mph'].map((u) => (
+                                                    <button
+                                                        key={u}
+                                                        type="button"
+                                                        className={`segmented-btn ${windUnit === u ? 'active' : ''}`}
+                                                        onClick={() => setWindUnit(u)}
+                                                    >
+                                                        {u}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <button type="button" className="icon-btn" aria-label={t.locateMe} onClick={() => locateUser(false)} title={t.locateMe}>
+                                <Navigation size={22} />
                             </button>
-                            <button className="icon-btn" aria-label="Refresh" onClick={() => loadWeatherForCoords(data?.latitude || fallbackCoords.lat, data?.longitude || fallbackCoords.lon, locationName)}>
-                                <RefreshCw size={24} className={loading ? "spin" : ""} />
+                            <button type="button" className="icon-btn" aria-label={t.refresh} onClick={refresh} title={t.refresh}>
+                                <RefreshCw size={22} className={loading ? 'spin' : ''} />
                             </button>
-                            <button className="icon-btn" aria-label="Map" onClick={() => setIsMapOpen(true)} title={t.selectLocation}>
-                                <Map size={24} />
+                            <button type="button" className="icon-btn" aria-label={t.selectLocation} onClick={() => setIsMapOpen(true)} title={t.selectLocation}>
+                                <Map size={22} />
                             </button>
-                            <button className="icon-btn" aria-label="Search" onClick={() => setIsSearching(true)}>
-                                <Search size={24} />
+                            <button type="button" className="icon-btn" aria-label={t.search} onClick={() => setIsSearching(true)} title={t.search}>
+                                <Search size={22} />
                             </button>
                         </div>
                     </>
                 )}
             </header>
 
-
             {error && (
-                <div style={{ padding: 'var(--spacing-md)', backgroundColor: '#ffb4ab', color: '#690005', borderRadius: 'var(--md-sys-shape-corner-medium)', marginBottom: 'var(--spacing-md)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div
+                    role="alert"
+                    style={{
+                        padding: 'var(--spacing-md)',
+                        backgroundColor: '#ffb4ab',
+                        color: '#690005',
+                        borderRadius: 'var(--md-sys-shape-corner-medium)',
+                        marginBottom: 'var(--spacing-md)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                    }}
+                >
                     <AlertCircle size={20} />
                     <span>{error}</span>
                 </div>
             )}
 
-            {/* Main Content Area */}
             <main style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-lg)' }}>
                 <CurrentWeather
                     current={data?.current}
                     todayMax={data?.daily?.temperature_2m_max?.[0]}
                     todayMin={data?.daily?.temperature_2m_min?.[0]}
+                    lastUpdated={lastUpdated}
+                    tempUnit={tempUnit}
                     t={t}
                     lang={lang}
                 />
 
-                <HourlyForecast hourly={data?.hourly} t={t} lang={lang} />
-
-                <DailyForecast daily={data?.daily} t={t} lang={lang} />
-
-                {data && <WeatherDetails lat={currentCoords?.lat || data.latitude} lon={currentCoords?.lon || data.longitude} current={data.current} daily={data.daily} timezone={data.timezone} t={t} lang={lang} />}
-
-                <Favorites
-                    favorites={favorites}
-                    onSelect={handleSelectFavorite}
-                    onRemove={handleRemoveFavorite}
+                <HourlyForecast
+                    hourly={data?.hourly}
+                    currentTime={data?.current?.time}
+                    tempUnit={tempUnit}
                     t={t}
+                    lang={lang}
                 />
+
+                <DailyForecast daily={data?.daily} tempUnit={tempUnit} t={t} lang={lang} />
+
+                {data && (
+                    <WeatherDetails
+                        lat={currentCoords?.lat || data.latitude}
+                        lon={currentCoords?.lon || data.longitude}
+                        current={data.current}
+                        daily={data.daily}
+                        timezone={data.timezone}
+                        tempUnit={tempUnit}
+                        windUnit={windUnit}
+                        t={t}
+                    />
+                )}
+
+                <Favorites favorites={favorites} onSelect={handleSelectFavorite} onRemove={removeFavorite} t={t} />
 
                 <About t={t} />
             </main>
 
-            <MapPicker
-                isOpen={isMapOpen}
-                onClose={() => setIsMapOpen(false)}
-                onSelect={loadWeatherForCoords}
-                initialPos={currentCoords ? { lat: currentCoords.lat, lng: currentCoords.lon } : null}
-                t={t}
-                lang={lang}
-                initialSearchQuery={searchQuery}
-            />
+            {isMapOpen && (
+                <Suspense fallback={null}>
+                    <MapPicker
+                        isOpen={isMapOpen}
+                        onClose={() => setIsMapOpen(false)}
+                        onSelect={loadWeatherForCoords}
+                        initialPos={currentCoords ? { lat: currentCoords.lat, lng: currentCoords.lon } : null}
+                        t={t}
+                        lang={lang}
+                        initialSearchQuery={searchQuery}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 }

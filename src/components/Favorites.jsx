@@ -1,4 +1,3 @@
-import React from 'react';
 import { Star, MapPin, Trash2 } from 'lucide-react';
 
 export default function Favorites({ favorites, onSelect, onRemove, t }) {
@@ -24,65 +23,63 @@ export default function Favorites({ favorites, onSelect, onRemove, t }) {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {favorites.map((fav, idx) => (
-                    <div
-                        key={idx}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '10px 14px',
-                            backgroundColor: 'var(--md-sys-color-surface-variant)',
-                            borderRadius: 'var(--md-sys-shape-corner-medium)',
-                            cursor: 'pointer',
-                            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                        }}
-                        onMouseEnter={e => {
-                            e.currentTarget.style.transform = 'scale(1.02)';
-                            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
-                        }}
-                        onMouseLeave={e => {
-                            e.currentTarget.style.transform = 'scale(1)';
-                            e.currentTarget.style.boxShadow = 'none';
-                        }}
-                    >
+                {favorites.map((fav, idx) => {
+                    const subtitle = [fav.admin1, fav.country].filter(Boolean).join(', ');
+                    return (
                         <div
-                            onClick={() => onSelect(fav)}
-                            style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, cursor: 'pointer' }}
-                        >
-                            <MapPin size={18} color="var(--md-sys-color-primary)" />
-                            <div>
-                                <span style={{ fontWeight: 500, fontSize: '1rem', color: 'var(--md-sys-color-on-surface)' }}>
-                                    {fav.name}
-                                </span>
-                                {fav.admin1 && (
-                                    <span style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)', marginLeft: '8px' }}>
-                                        {fav.admin1}, {fav.country}
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-                        <button
-                            onClick={(e) => { e.stopPropagation(); onRemove(idx); }}
-                            title={t.removeFromFavorites}
+                            key={`${fav.lat}-${fav.lon}-${idx}`}
                             style={{
-                                padding: '6px',
-                                border: 'none',
-                                background: 'transparent',
-                                cursor: 'pointer',
-                                color: 'var(--md-sys-color-on-surface-variant)',
-                                borderRadius: '50%',
                                 display: 'flex',
                                 alignItems: 'center',
-                                transition: 'color 0.2s ease',
+                                justifyContent: 'space-between',
+                                padding: '6px 10px',
+                                backgroundColor: 'var(--md-sys-color-surface)',
+                                borderRadius: 'var(--md-sys-shape-corner-medium)',
+                                border: '1px solid var(--md-sys-color-outline-variant)',
                             }}
-                            onMouseEnter={e => e.currentTarget.style.color = '#d32f2f'}
-                            onMouseLeave={e => e.currentTarget.style.color = 'var(--md-sys-color-on-surface-variant)'}
                         >
-                            <Trash2 size={18} />
-                        </button>
-                    </div>
-                ))}
+                            <button
+                                type="button"
+                                onClick={() => onSelect(fav)}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '12px',
+                                    flex: 1,
+                                    padding: '6px 4px',
+                                    textAlign: 'left',
+                                }}
+                            >
+                                <MapPin size={18} color="var(--md-sys-color-primary)" style={{ flexShrink: 0 }} />
+                                <div style={{ minWidth: 0 }}>
+                                    <span style={{ fontWeight: 500, fontSize: '1rem', color: 'var(--md-sys-color-on-surface)' }}>
+                                        {fav.name}
+                                    </span>
+                                    {subtitle && (
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)', marginLeft: '8px' }}>
+                                            {subtitle}
+                                        </span>
+                                    )}
+                                </div>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onRemove(idx)}
+                                title={t.removeFromFavorites}
+                                aria-label={`${t.removeFromFavorites} ${fav.name}`}
+                                style={{
+                                    padding: '6px',
+                                    color: 'var(--md-sys-color-on-surface-variant)',
+                                    borderRadius: '50%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <Trash2 size={18} />
+                            </button>
+                        </div>
+                    );
+                })}
             </div>
         </section>
     );

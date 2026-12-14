@@ -7,6 +7,7 @@
     --md-sys-color-surface-variant: #2b2930;
     --md-sys-color-on-surface: #e2e2e9;
     --md-sys-color-on-surface-variant: #c4c6cf;
+    --md-sys-color-outline-variant: rgba(255, 255, 255, 0.14);
 
     --md-sys-color-primary: #a8c7fa;
     --md-sys-color-on-primary: #062e6f;
@@ -34,22 +35,40 @@
     --spacing-xl: 32px;
 }
 
-/* Light Mode Support (Optional Toggle) */
+/* Light Mode via System Preference (when theme = auto) */
 @media (prefers-color-scheme: light) {
-    :root {
+    :root:not([data-theme="dark"]) {
         --md-sys-color-background: #fdfbff;
         --md-sys-color-on-background: #1a1c1e;
 
-        --md-sys-color-surface: #fdfbff;
-        --md-sys-color-surface-variant: #e1e2e8;
+        --md-sys-color-surface: #ffffff;
+        --md-sys-color-surface-variant: #e8eaef;
         --md-sys-color-on-surface: #1a1c1e;
         --md-sys-color-on-surface-variant: #43474e;
+        --md-sys-color-outline-variant: rgba(0, 0, 0, 0.12);
 
         --md-sys-color-primary: #0061a4;
         --md-sys-color-on-primary: #ffffff;
         --md-sys-color-primary-container: #d1e4ff;
         --md-sys-color-on-primary-container: #001d36;
     }
+}
+
+/* Explicit Light Mode Override */
+:root[data-theme="light"] {
+    --md-sys-color-background: #fdfbff;
+    --md-sys-color-on-background: #1a1c1e;
+
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-surface-variant: #e8eaef;
+    --md-sys-color-on-surface: #1a1c1e;
+    --md-sys-color-on-surface-variant: #43474e;
+    --md-sys-color-outline-variant: rgba(0, 0, 0, 0.12);
+
+    --md-sys-color-primary: #0061a4;
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #d1e4ff;
+    --md-sys-color-on-primary-container: #001d36;
 }
 
 * {
@@ -69,6 +88,7 @@ body {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 #root {
@@ -76,7 +96,6 @@ body {
     display: flex;
     flex-direction: column;
     max-width: 600px;
-    /* Mobile first approach centered */
     margin: 0 auto;
     width: 100%;
     padding: var(--spacing-md);
@@ -91,7 +110,7 @@ body {
     flex-direction: column;
     gap: var(--spacing-md);
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
 }
 
 /* Base interactive element style */
@@ -109,10 +128,20 @@ button:hover {
     background-color: rgba(255, 255, 255, 0.1);
 }
 
+button:focus-visible,
+a:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+}
+
 @media (prefers-color-scheme: light) {
-    button:hover {
+    :root:not([data-theme="dark"]) button:hover {
         background-color: rgba(0, 0, 0, 0.05);
     }
+}
+
+:root[data-theme="light"] button:hover {
+    background-color: rgba(0, 0, 0, 0.05);
 }
 
 /* Horizontal scroll container */
@@ -122,12 +151,10 @@ button:hover {
     gap: var(--spacing-md);
     padding-bottom: var(--spacing-sm);
     scrollbar-width: none;
-    /* Firefox */
 }
 
 .horizontal-scroll::-webkit-scrollbar {
     display: none;
-    /* Chrome/Safari */
 }
 
 /* Scroll Buttons for Hourly Forecast */
@@ -160,7 +187,7 @@ button:hover {
     margin-top: var(--spacing-xs);
     background-color: var(--md-sys-color-surface);
     border-radius: var(--md-sys-shape-corner-medium);
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.15), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     z-index: 20;
     border: 1px solid var(--md-sys-color-outline-variant);
     overflow: hidden;
@@ -251,6 +278,98 @@ button:hover {
     animation: spin 1s linear infinite;
 }
 
+/* Weather Effects & Wind Animations */
+@keyframes windBlow {
+    0% { transform: translateX(-50px); opacity: 0; }
+    20% { opacity: 0.8; }
+    80% { opacity: 0.8; }
+    100% { transform: translateX(350px); opacity: 0; }
+}
+
+.wind-line {
+    position: absolute;
+    height: 2px;
+    border-radius: 2px;
+    animation: windBlow var(--wind-duration, 2s) linear infinite;
+    background: var(--md-sys-color-on-surface);
+    box-shadow: 0 0 8px currentColor;
+}
+
+.pol-box {
+    transition: transform 0.25s ease, background-color 0.25s ease;
+}
+
+.pol-box:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+
+@keyframes float-pill {
+    0% { transform: translateX(-300px); }
+    100% { transform: translateX(800px); }
+}
+
+.composite-cloud {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    filter: blur(0.5px);
+}
+
+.cloud-pill {
+    height: 24px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+@keyframes fall-rain {
+    0% { transform: translateY(-50px) rotate(15deg); opacity: 0; }
+    10% { opacity: 0.8; }
+    90% { opacity: 0.8; }
+    100% { transform: translateY(400px) rotate(15deg); opacity: 0; }
+}
+
+@keyframes fall-snow {
+    0% { transform: translateY(-50px) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.8; }
+    100% { transform: translateY(400px) rotate(360deg); opacity: 0; }
+}
+
+@keyframes twinkle-star {
+    0%, 100% { opacity: 0.2; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+}
+
+@keyframes lightning-flash {
+    0%, 100% { background: transparent; }
+    1%, 3% { background: rgba(255, 255, 255, 0.6); }
+    2%, 4% { background: transparent; }
+}
+
+@keyframes sun-pulse {
+    0%, 100% { opacity: 0.4; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(1.5); }
+}
+
+.effect-item {
+    position: absolute;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+/* Respect Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+    .wind-line,
+    .composite-cloud,
+    .effect-item,
+    .weather-lightning,
+    .weather-sun-ray,
+    .skeleton {
+        animation: none !important;
+    }
+}
+
 /* Dynamic Weather Backgrounds */
 .weather-bg-clear-day {
     background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
@@ -263,15 +382,20 @@ button:hover {
 }
 
 .weather-bg-cloudy {
-    background: linear-gradient(135deg, #8e9eab 0%, #eef2f3 100%);
-    color: #1a1c1e;
+    background: linear-gradient(135deg, #3a404d 0%, #5c6873 100%);
+    color: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-    .weather-bg-cloudy {
-        background: linear-gradient(135deg, #3a404d 0%, #5c6873 100%);
-        color: #ffffff;
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .weather-bg-cloudy {
+        background: linear-gradient(135deg, #8e9eab 0%, #eef2f3 100%);
+        color: #1a1c1e;
     }
+}
+
+:root[data-theme="light"] .weather-bg-cloudy {
+    background: linear-gradient(135deg, #8e9eab 0%, #eef2f3 100%);
+    color: #1a1c1e;
 }
 
 .weather-bg-rain {
@@ -280,15 +404,20 @@ button:hover {
 }
 
 .weather-bg-snow {
-    background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
-    color: #1a1c1e;
+    background: linear-gradient(135deg, #757f9a 0%, #d7dde8 100%);
+    color: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-    .weather-bg-snow {
-        background: linear-gradient(135deg, #757f9a 0%, #d7dde8 100%);
-        color: #ffffff;
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .weather-bg-snow {
+        background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+        color: #1a1c1e;
     }
+}
+
+:root[data-theme="light"] .weather-bg-snow {
+    background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+    color: #1a1c1e;
 }
 
 .weather-bg-thunder {
@@ -315,12 +444,98 @@ button:hover {
     color: inherit !important;
 }
 
-.weather-bg-clear-day>div>div,
-/* The "updated at" and high/low text */
-.weather-bg-clear-night>div>div,
-.weather-bg-rain>div>div,
-.weather-bg-thunder>div>div {
-    color: rgba(255, 255, 255, 0.85) !important;
+/* Daily Forecast Temperature Range Bar & Expandable Row */
+.daily-row-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+    padding: 8px 6px;
+    border-radius: var(--md-sys-shape-corner-medium);
+    text-align: left;
+}
+
+.temp-bar-track {
+    position: relative;
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background-color: var(--md-sys-color-outline-variant);
+    overflow: hidden;
+    min-width: 56px;
+    max-width: 100px;
+}
+
+.temp-bar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8 0%, #facc15 55%, #f97316 100%);
+}
+
+.daily-expanded-details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: var(--md-sys-shape-corner-medium);
+    font-size: 0.8rem;
+}
+
+:root[data-theme="light"] .daily-expanded-details {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+/* Settings Menu Controls */
+.settings-menu {
+    right: 0;
+    min-width: 230px;
+    padding: 12px;
+    gap: 12px;
+}
+
+.settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.settings-group-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.segmented-control {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    background: var(--md-sys-color-surface-variant);
+    padding: 3px;
+    border-radius: 10px;
+}
+
+.segmented-btn {
+    padding: 6px 8px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border-radius: 8px;
+    color: var(--md-sys-color-on-surface-variant);
+    text-align: center;
+}
+
+.segmented-btn.active {
+    background-color: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-weight: 600;
 }
 
 /* Map Picker Styles */
@@ -512,7 +727,6 @@ button:hover {
     color: var(--md-sys-color-on-surface);
 }
 
-
 .res-admin {
     font-size: 0.8rem;
     color: var(--md-sys-color-on-surface-variant);
@@ -527,7 +741,7 @@ button:hover {
     min-height: 48px;
     gap: var(--spacing-md);
     position: relative;
-    z-index: 1001; /* Ensure entire header is above main content */
+    z-index: 1001;
 }
 
 .header-left {
@@ -545,6 +759,9 @@ button:hover {
     cursor: pointer;
     transition: opacity 0.2s;
     min-width: 0;
+    padding: 4px 6px;
+    margin-left: -6px;
+    text-align: left;
 }
 
 .location-trigger:hover {
@@ -611,7 +828,7 @@ button:hover {
     margin-top: 8px;
     background-color: var(--md-sys-color-surface);
     border-radius: var(--md-sys-shape-corner-medium);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
     padding: var(--spacing-xs);
     z-index: 100;
     display: flex;
@@ -631,7 +848,7 @@ button:hover {
 }
 
 @media (max-width: 600px) {
-    .source-menu, .lang-menu {
+    .source-menu, .lang-menu, .settings-menu {
         left: 50%;
         right: auto;
         transform: translateX(-50%);
@@ -677,15 +894,16 @@ button:hover {
     display: flex;
     width: 100%;
     gap: var(--spacing-sm);
+    align-items: center;
 }
 
 .search-input {
     flex: 1;
     padding: 8px 16px;
     border-radius: var(--md-sys-shape-corner-medium);
-    border: none;
+    border: 1px solid var(--md-sys-color-outline-variant);
     background-color: var(--md-sys-color-surface-variant);
-    color: var(--md-sys-color-on-surface-variant);
+    color: var(--md-sys-color-on-surface);
     outline: none;
     font: inherit;
 }
@@ -723,16 +941,15 @@ button:hover {
     .location-name {
         font-size: 1.5rem;
     }
-    
+
     .dropdown-menu {
         z-index: 1000;
-        /* Ensure dropdowns are above everything and not clipped */
     }
 
-    /* Adjust source menu position on mobile to be relative to its row */
     .source-menu-container .source-menu {
         left: 0;
         right: auto;
+        transform: none;
     }
 }
 
@@ -740,8 +957,8 @@ button:hover {
     .location-name {
         font-size: 1.25rem;
     }
-    
+
     .app-header {
         margin-bottom: var(--spacing-md);
     }
-}
+}
