@@ -218,9 +218,9 @@ function App() {
                                 type="button"
                                 onClick={() => setIsMapOpen(true)}
                                 className="location-trigger"
-                                title={t.selectLocation}
+                                title={locationName}
                             >
-                                <MapPin size={26} color="var(--md-sys-color-primary)" style={{ flexShrink: 0 }} />
+                                <MapPin size={22} color="var(--md-sys-color-primary)" style={{ flexShrink: 0 }} />
                                 <h1 className="location-name">{locationName}</h1>
                             </button>
                             <div className="action-icons">
@@ -356,7 +356,7 @@ function App() {
                                         setIsSourceMenuOpen(false);
                                     }}
                                 >
-                                    <SlidersHorizontal size={22} />
+                                    <SlidersHorizontal size={20} />
                                 </button>
 
                                 {isSettingsOpen && (
@@ -417,16 +417,16 @@ function App() {
                             </div>
 
                             <button type="button" className="icon-btn" aria-label={t.locateMe} onClick={() => locateUser(false)} title={t.locateMe}>
-                                <Navigation size={22} />
+                                <Navigation size={20} />
                             </button>
                             <button type="button" className="icon-btn" aria-label={t.refresh} onClick={refresh} title={t.refresh}>
-                                <RefreshCw size={22} className={loading ? 'spin' : ''} />
+                                <RefreshCw size={20} className={loading ? 'spin' : ''} />
                             </button>
                             <button type="button" className="icon-btn" aria-label={t.selectLocation} onClick={() => setIsMapOpen(true)} title={t.selectLocation}>
-                                <Map size={22} />
+                                <Map size={20} />
                             </button>
                             <button type="button" className="icon-btn" aria-label={t.search} onClick={() => setIsSearching(true)} title={t.search}>
-                                <Search size={22} />
+                                <Search size={20} />
                             </button>
                         </div>
                     </>

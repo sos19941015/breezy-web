@@ -630,7 +630,7 @@ a:focus-visible {
 }
 
 .icon-btn {
-    padding: 8px;
+    padding: 6px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -738,8 +738,8 @@ a:focus-visible {
     justify-content: space-between;
     align-items: center;
     margin-bottom: var(--spacing-xl);
-    min-height: 48px;
-    gap: var(--spacing-md);
+    min-height: 44px;
+    gap: var(--spacing-sm);
     position: relative;
     z-index: 1001;
 }
@@ -747,7 +747,7 @@ a:focus-visible {
 .header-left {
     display: flex;
     align-items: center;
-    gap: var(--spacing-sm);
+    gap: 6px;
     flex: 1;
     min-width: 0;
 }
@@ -755,21 +755,22 @@ a:focus-visible {
 .location-trigger {
     display: flex;
     align-items: center;
-    gap: var(--spacing-sm);
+    gap: 6px;
     cursor: pointer;
     transition: opacity 0.2s;
     min-width: 0;
-    padding: 4px 6px;
-    margin-left: -6px;
+    padding: 4px 2px;
     text-align: left;
+    background-color: transparent;
 }
 
 .location-trigger:hover {
-    opacity: 0.8;
+    background-color: transparent !important;
+    opacity: 0.78;
 }
 
 .location-name {
-    font-size: 1.75rem;
+    font-size: 1.45rem;
     font-weight: 600;
     margin: 0;
     white-space: nowrap;
@@ -780,17 +781,19 @@ a:focus-visible {
 .action-icons {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
+    flex-shrink: 0;
 }
 
 .header-right {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
+    flex-shrink: 0;
 }
 
 .icon-btn-small {
-    padding: 6px;
+    padding: 5px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -802,14 +805,14 @@ a:focus-visible {
 }
 
 .lang-toggle-btn {
-    padding: 8px;
+    padding: 5px;
     display: flex;
     align-items: center;
 }
 
 .lang-flag {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     object-fit: cover;
     border-radius: 50%;
     border: 1px solid var(--md-sys-color-outline-variant);
